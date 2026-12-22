@@ -215,6 +215,34 @@ void describe('mach.js', () => {
     });
   });
 
+  void it('should throw on every call when multipleTimes is used with andWillThrow', () => {
+    const error = new Error('boom');
+
+    a.shouldBeCalledWith(2).andWillThrow(error).multipleTimes(2).when(() => {
+      assert.throws(() => a(2), error);
+      assert.throws(() => a(2), error);
+    });
+  });
+
+  void it('should invoke the callback on every call when multipleTimes is used with andWillCallback', async () => {
+    let calls = 0;
+
+    await a.shouldBeCalledWith(mach.callback).andWillCallback(42).multipleTimes(2)
+      .when(() => new Promise((resolve) => {
+        const callback = (value) => {
+          assert.strictEqual(value, 42);
+          calls++;
+          if(calls === 2) {
+            resolve(1);
+          }
+        };
+        a(callback);
+        a(callback);
+      }));
+
+    assert.strictEqual(calls, 2);
+  });
+
   void it('should fail if a function is not called enough times', () => {
     assert.throws(() => {
       a.shouldBeCalledWith(2).multipleTimes(3).when(() => {
@@ -392,14 +420,46 @@ void describe('mach.js', () => {
     });
   });
 
+  void it('should report wrong arguments for an optional call instead of consuming it', () => {
+    assert.throws(() => {
+      a.mayBeCalledWith(4).when(() => {
+        a(5);
+      });
+    }, /Unexpected arguments \(5\) provided to function a/);
+  });
+
+  void it('should skip an optional call when a later call matches the same mock', () => {
+    a.mayBeCalledWith(1).andThen(a.shouldBeCalledWith(2)).when(() => {
+      a(2);
+    });
+  });
+
+  void it('should not consume an optional call when an unrelated mock is called', () => {
+    b.mayBeCalled().andThen(a.shouldBeCalled()).when(() => {
+      assert.throws(() => c(), /Unexpected function call c\(\)/);
+      b();
+      a();
+    });
+  });
+
+  void it('should report wrong arguments for an optional call in an AND group', () => {
+    assert.throws(() => {
+      a.mayBeCalledWith(1).and(b.mayBeCalledWith(2)).when(() => {
+        a(99);
+      });
+    }, /Unexpected arguments \(99\) provided to function a/);
+  });
+
   void it('should fail if mayBeCalled is used after a call has already been specified', () => {
     assert.throws(() => {
+      // @ts-expect-error: Expectation intentionally has no mayBeCalled()
       a.shouldBeCalled().mayBeCalled();
     }, /.*/);
   });
 
   void it('should fail if mayBeCalledWith is used after a call has already been specified', () => {
     assert.throws(() => {
+      // @ts-expect-error: Expectation intentionally has no mayBeCalledWith()
       a.shouldBeCalled().mayBeCalledWith(4);
     }, /.*/);
   });
@@ -579,6 +639,18 @@ void describe('mach.js', () => {
     }, /.*/);
   });
 
+  void it('should call a custom same matcher with (expected, actual)', () => {
+    a.shouldBeCalledWith(mach.same('hello', (expected, actual) => actual.startsWith(expected))).when(() => {
+      a('hello world');
+    });
+
+    assert.throws(() => {
+      a.shouldBeCalledWith(mach.same('hello', (expected, actual) => actual.startsWith(expected))).when(() => {
+        a('bye');
+      });
+    }, /Unexpected arguments/);
+  });
+
   void it('should allow mach.match to be used as an alias for mach.same', () => {
     a.shouldBeCalledWith(mach.match([1, 2, 3])).when(() => {
       a([1, 2, 3]);
@@ -595,6 +667,41 @@ void describe('mach.js', () => {
       b();
       c();
     });
+  });
+
+  void it('should keep ignoring other calls when an expectation ignoring other calls is combined with one that does not', () => {
+    b.shouldBeCalledWith(1).andOtherCallsShouldBeIgnored()
+      .and(a.shouldBeCalled())
+      .when(() => {
+        b(2);
+        b(1);
+        a();
+      });
+
+    b.shouldBeCalledWith(1)
+      .and(a.shouldBeCalled().andOtherCallsShouldBeIgnored())
+      .when(() => {
+        b(2);
+        b(1);
+        a();
+      });
+
+    // Out-of-order call: ignored only if the ignore flag survives.
+    b.shouldBeCalled().andOtherCallsShouldBeIgnored()
+      .then(a.shouldBeCalled())
+      .when(() => {
+        a();
+        b();
+        a();
+      });
+
+    b.shouldBeCalled()
+      .then(a.shouldBeCalled().andOtherCallsShouldBeIgnored())
+      .when(() => {
+        a();
+        b();
+        a();
+      });
   });
 
   void it('should allow mocked calls to be ignored', () => {
@@ -682,6 +789,15 @@ void describe('mach.js', () => {
       }, /expectation cannot have return value and callback/);
     });
 
+    void it('should throw a mach error when return value and callback are specified', () => {
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillReturn(0).andWillCallback()
+          .when(() => {
+            a(() => {});
+          });
+      }, /expectation cannot have return value and callback/);
+    });
+
     void it('should throw a mach error if no callback is passed in at runtime', () => {
       assert.throws(() => {
         a.shouldBeCalledWith(mach.callback).andWillCallback()
@@ -689,6 +805,58 @@ void describe('mach.js', () => {
             a(0);
           });
       }, /Unexpected arguments \(0\) provided to function a/);
+    });
+
+    void it('should reject with an error thrown by a callback', async () => {
+      await assert.rejects(async () => {
+        await a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => {
+            a(() => {
+              throw new Error('callback boom');
+            });
+          });
+      }, /callback boom/);
+    });
+
+    void it('should not invoke a callback if a synchronous thunk throws before it fires', () => {
+      let called = false;
+
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => {
+            a(() => {
+              called = true;
+            });
+            throw new Error('thunk boom');
+          });
+      }, /thunk boom/);
+
+      assert.strictEqual(called, false);
+    });
+
+    void it('should not invoke a callback if an async thunk rejects before it fires', async () => {
+      let called = false;
+
+      await assert.rejects(async () => {
+        await a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => new Promise((resolve, reject) => {
+            a(() => {
+              called = true;
+            });
+            reject(new Error('thunk boom'));
+          }));
+      }, /thunk boom/);
+
+      assert.strictEqual(called, false);
+    });
+
+    void it('should throw synchronously if the callback argument is not a function when arguments are not checked', () => {
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillCallback().withAnyArguments()
+          .when(() => {
+            a(0);
+          });
+      }, /expected callback at index 0/);
     });
 
     void it('should throw a mach error if callback passed in incorrectly at runtime', () => {
@@ -723,6 +891,13 @@ void describe('mach.js', () => {
   void it('should allow promises in thunks', async () => {
     await a.shouldBeCalled()
       .when(() => Promise.resolve(a()));
+  });
+
+  void it('should return values from synchronous thunks', () => {
+    const value = a.shouldBeCalled().andWillReturn(1)
+      .when(() => a());
+
+    assert.strictEqual(value, 1);
   });
 
   void it('should return values from promises', async () => {

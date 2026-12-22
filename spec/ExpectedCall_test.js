@@ -41,6 +41,47 @@ void describe('ExpectedCall', () => {
       assert.strictEqual(value, 1);
     });
 
+    void it('should invoke a callback asynchronously', async () => {
+      expectedCall.callbackIndex = 0;
+
+      let called = false;
+      expectedCall.execute([() => {
+        called = true;
+      }]);
+
+      assert.strictEqual(called, false);
+
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.strictEqual(called, true);
+    });
+
+    void it('should capture an error thrown by a callback', async () => {
+      expectedCall.callbackIndex = 0;
+      const error = new Error('callback boom');
+
+      expectedCall.execute([() => {
+        throw error;
+      }]);
+
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.strictEqual(expectedCall.callbackError, error);
+    });
+
+    void it('should throw if the callback argument is not a function', () => {
+      expectedCall.callbackIndex = 0;
+      expectedCall.callbackArgs = [1];
+
+      assert.throws(() => expectedCall.execute([0]), /expected callback at index 0/);
+    });
+
+    void it('should throw if the callback argument is missing', () => {
+      expectedCall.callbackIndex = 0;
+
+      assert.throws(() => expectedCall.execute([]), /expected callback at index 0/);
+    });
+
     void it('should return a value if a returnValue is defined', () => {
       expectedCall.returnValue = 1;
 
@@ -109,6 +150,15 @@ void describe('ExpectedCall', () => {
 
       assert.strictEqual(expectedCall.matchesArguments([0]), false);
       assert.strictEqual(expectedCall.matchesArguments([() => {}]), true);
+    });
+
+    void it('should call Same.matcher with (expected, actual)', () => {
+      // Asymmetric matcher: actual must be greater than expected.
+      let expectedCall = new ExpectedCall({}, [new Same(1, (expected, actual) => actual > expected)], false, true);
+
+      assert.strictEqual(expectedCall.matchesArguments([2]), true);
+      assert.strictEqual(expectedCall.matchesArguments([1]), false);
+      assert.strictEqual(expectedCall.matchesArguments([0]), false);
     });
 
     void it('should use basic equality to validate an argument', () => {

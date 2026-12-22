@@ -51,12 +51,7 @@ class Mock {
       return mock._class.handler(Array.from(arguments));
     };
 
-    /**
-     * The callable mock function instance
-     * @type {MockFunction}
-     */
-    this.function = mock;
-    this.function._class = this;
+    mock._class = this;
 
     mock.shouldBeCalled = function() {
       return mock._class.shouldBeCalled();

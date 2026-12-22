@@ -70,6 +70,10 @@ class Expectation {
    * @returns {Expectation} This expectation, which allows chaining.
    */
   andWillCallback() {
+    if(this._expectedCall.returnValue !== undefined) {
+      throw new Error('expectation cannot have return value and callback');
+    }
+
     const args = Array.from(arguments || []);
     if(this._expectedCall.expectedArgs.length === 0) {
       throw new Error('expectation has no arguments to callback');
@@ -142,12 +146,15 @@ class Expectation {
    * @returns {Expectation} This expectation, which allows chaining.
    */
   multipleTimes(count) {
-    for(var i = 0; i < count - 1; i++) {
+    for(let i = 0; i < count - 1; i++) {
       let expectation = new Expectation(this._expectedCall.mock, this._expectedCall.required);
 
-      expectation._expectedCall.expectedArgs = this._expectedCall.expectedArgs;
+      expectation._expectedCall.expectedArgs = this._expectedCall.expectedArgs.slice();
       expectation._expectedCall.checkArgs = this._expectedCall.checkArgs;
       expectation._expectedCall.returnValue = this._expectedCall.returnValue;
+      expectation._expectedCall.throwValue = this._expectedCall.throwValue;
+      expectation._expectedCall.callbackIndex = this._expectedCall.callbackIndex;
+      expectation._expectedCall.callbackArgs = this._expectedCall.callbackArgs.slice();
 
       this.and(expectation);
     }

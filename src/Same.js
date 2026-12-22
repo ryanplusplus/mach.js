@@ -12,7 +12,7 @@ class Same {
   /**
    * Creates a new {@link Same}
    * @param {object} value Expected argument.
-   * @param {function} [matcher] Function to do equality comparison with actual argument.
+   * @param {function} [matcher] Function to do equality comparison, called as `(expected, actual) => boolean`.
    */
   constructor(value, matcher) {
     /**
@@ -31,7 +31,17 @@ class Same {
   }
 
   toString() {
-    return 'Same { value: ' + this.value + ', matcher: ' + this.matcher + ' }';
+    let value;
+    try {
+      value = JSON.stringify(this.value, (key, v) => (v === undefined ? 'undefined' : v));
+    }
+    catch {
+      value = undefined;
+    }
+
+    // JSON.stringify returns undefined (not a string) for functions,
+    // undefined, and symbols — fall back to String() for those.
+    return `Same { value: ${value === undefined ? String(this.value) : value}, matcher: ${this.matcher} }`;
   }
 }
 

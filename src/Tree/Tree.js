@@ -88,7 +88,7 @@ class Tree {
     this._chainNodes(lastNode.parent, andNode);
     this._chainNodes(andNode, node.child);
 
-    this._ignoreOtherCalls = tree._ignoreOtherCalls;
+    this._ignoreOtherCalls ||= tree._ignoreOtherCalls;
   }
 
   /**
@@ -100,7 +100,7 @@ class Tree {
 
     this._chainNodes(this._lastNode, node);
 
-    this._ignoreOtherCalls = tree._ignoreOtherCalls;
+    this._ignoreOtherCalls ||= tree._ignoreOtherCalls;
   }
 
   /**
@@ -167,6 +167,57 @@ class Tree {
     }
   }
 
+  _hasPendingCallbacks() {
+    return this._calls.some((call) => call.hasPendingCallback());
+  }
+
+  _cancelPendingCallbacks() {
+    for(let call of this._calls) {
+      call.cancelPendingCallback();
+    }
+  }
+
+  _checkCallbackErrors() {
+    for(let call of this._calls) {
+      if(call.callbackError !== undefined) {
+        throw call.callbackError;
+      }
+    }
+  }
+
+  /**
+   * Completes execution once all pending callbacks have fired, returning
+   * a promise that resolves with `value`. Callbacks scheduled during a
+   * callback are awaited as well, hence the rescheduling loop.
+   */
+  _completeAfterPendingCallbacks(value) {
+    return new Promise((resolve, reject) => {
+      const finish = () => {
+        if(this._hasPendingCallbacks()) {
+          setImmediate(finish);
+          return;
+        }
+
+        try {
+          this._resetMocks();
+          this._checkCallbackErrors();
+          this._checkCalls();
+          resolve(value);
+        }
+        catch(error) {
+          reject(error);
+        }
+      };
+
+      setImmediate(finish);
+    });
+  }
+
+  _hasLaterMatch(mock, args) {
+    return this._callsAfter(this._executingNode)
+      .some((expectedCall) => expectedCall.matches(mock, args));
+  }
+
   _checkRemainingExpectations(mock, args) {
     if(!this._ignoreOtherCalls) {
       if(this._executingNode.partialMatch(mock)) {
@@ -202,7 +253,7 @@ class Tree {
         return expectedCall.execute(args);
       }
 
-      if(!expectedCall.required) {
+      if(!expectedCall.required && this._hasLaterMatch(mock, args)) {
         this._executingNode = this._executingNode.child;
 
         return this._executeNode(mock, args);
@@ -220,7 +271,7 @@ class Tree {
         return matchedExpectedCall.execute(args);
       }
 
-      if(this._executingNode.onlyOptionalRemain()) {
+      if(this._executingNode.onlyOptionalRemain() && this._hasLaterMatch(mock, args)) {
         this._executingNode = this._executingNode.child;
 
         return this._executeNode(mock, args);
@@ -260,33 +311,44 @@ class Tree {
     this._setMockExecutionHandler();
     this._executingNode = this._root.child;
 
-    let sync = true;
+    let t;
 
     try {
-      let t = thunk();
-
-      if(t instanceof Promise) {
-        sync = false;
-
-        return t
-          .then((value) => {
-            this._resetMocks();
-            this._checkCalls();
-            return value;
-          })
-          .catch((error) => {
-            this._resetMocks();
-            throw error;
-          });
-      }
+      t = thunk();
     }
-    finally {
-      if(sync) {
-        this._resetMocks();
-      }
+    catch(error) {
+      this._cancelPendingCallbacks();
+      this._resetMocks();
+      throw error;
     }
 
+    if(t instanceof Promise) {
+      return t
+        .then((value) => {
+          if(this._hasPendingCallbacks()) {
+            return this._completeAfterPendingCallbacks(value);
+          }
+
+          this._resetMocks();
+          this._checkCallbackErrors();
+          this._checkCalls();
+          return value;
+        })
+        .catch((error) => {
+          this._cancelPendingCallbacks();
+          this._resetMocks();
+          throw error;
+        });
+    }
+
+    if(this._hasPendingCallbacks()) {
+      return this._completeAfterPendingCallbacks(t);
+    }
+
+    this._resetMocks();
+    this._checkCallbackErrors();
     this._checkCalls();
+    return t;
   }
 
   /**
