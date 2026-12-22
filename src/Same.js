@@ -41,7 +41,7 @@ class Same {
 
     // JSON.stringify returns undefined (not a string) for functions,
     // undefined, and symbols — fall back to String() for those.
-    return `Same {value: ${value === undefined ? String(this.value) : value}, matcher: ${this.matcher}}`;
+    return `Same { value: ${value === undefined ? String(this.value) : value}, matcher: ${this.matcher} }`;
   }
 }
 
