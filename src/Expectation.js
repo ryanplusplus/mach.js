@@ -146,7 +146,7 @@ class Expectation {
    * @returns {Expectation} This expectation, which allows chaining.
    */
   multipleTimes(count) {
-    for(var i = 0; i < count - 1; i++) {
+    for(let i = 0; i < count - 1; i++) {
       let expectation = new Expectation(this._expectedCall.mock, this._expectedCall.required);
 
       expectation._expectedCall.expectedArgs = this._expectedCall.expectedArgs.slice();
