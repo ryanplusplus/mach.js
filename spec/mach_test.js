@@ -607,6 +607,18 @@ void describe('mach.js', () => {
     }, /.*/);
   });
 
+  void it('should call a custom same matcher with (expected, actual)', () => {
+    a.shouldBeCalledWith(mach.same('hello', (expected, actual) => actual.startsWith(expected))).when(() => {
+      a('hello world');
+    });
+
+    assert.throws(() => {
+      a.shouldBeCalledWith(mach.same('hello', (expected, actual) => actual.startsWith(expected))).when(() => {
+        a('bye');
+      });
+    }, /Unexpected arguments/);
+  });
+
   void it('should allow mach.match to be used as an alias for mach.same', () => {
     a.shouldBeCalledWith(mach.match([1, 2, 3])).when(() => {
       a([1, 2, 3]);

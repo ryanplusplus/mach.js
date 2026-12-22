@@ -12,7 +12,7 @@ class Same {
   /**
    * Creates a new {@link Same}
    * @param {object} value Expected argument.
-   * @param {function} matcher Function to do equality comparison with actual argument.
+   * @param {function} [matcher] Function to do equality comparison, called as `(expected, actual) => boolean`.
    */
   constructor(value, matcher) {
     /**

@@ -152,6 +152,15 @@ void describe('ExpectedCall', () => {
       assert.strictEqual(expectedCall.matchesArguments([() => {}]), true);
     });
 
+    void it('should call Same.matcher with (expected, actual)', () => {
+      // Asymmetric matcher: actual must be greater than expected.
+      let expectedCall = new ExpectedCall({}, [new Same(1, (expected, actual) => actual > expected)], false, true);
+
+      assert.strictEqual(expectedCall.matchesArguments([2]), true);
+      assert.strictEqual(expectedCall.matchesArguments([1]), false);
+      assert.strictEqual(expectedCall.matchesArguments([0]), false);
+    });
+
     void it('should use basic equality to validate an argument', () => {
       let expectedCall = new ExpectedCall({}, [0], false, true);
 

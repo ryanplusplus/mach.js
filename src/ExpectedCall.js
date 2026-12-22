@@ -192,7 +192,7 @@ class ExpectedCall {
       }
 
       if(this.expectedArgs[i] instanceof Same) {
-        if(!this.expectedArgs[i].matcher(args[i], this.expectedArgs[i].value)) {
+        if(!this.expectedArgs[i].matcher(this.expectedArgs[i].value, args[i])) {
           return false;
         }
         else {
