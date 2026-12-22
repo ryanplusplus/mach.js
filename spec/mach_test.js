@@ -745,6 +745,15 @@ void describe('mach.js', () => {
       }, /expectation cannot have return value and callback/);
     });
 
+    void it('should throw a mach error when return value and callback are specified', () => {
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillReturn(0).andWillCallback()
+          .when(() => {
+            a(() => {});
+          });
+      }, /expectation cannot have return value and callback/);
+    });
+
     void it('should throw a mach error if no callback is passed in at runtime', () => {
       assert.throws(() => {
         a.shouldBeCalledWith(mach.callback).andWillCallback()

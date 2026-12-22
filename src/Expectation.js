@@ -70,6 +70,10 @@ class Expectation {
    * @returns {Expectation} This expectation, which allows chaining.
    */
   andWillCallback() {
+    if(this._expectedCall.returnValue !== undefined) {
+      throw new Error('expectation cannot have return value and callback');
+    }
+
     const args = Array.from(arguments || []);
     if(this._expectedCall.expectedArgs.length === 0) {
       throw new Error('expectation has no arguments to callback');
