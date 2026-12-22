@@ -625,6 +625,41 @@ void describe('mach.js', () => {
     });
   });
 
+  void it('should keep ignoring other calls when an expectation ignoring other calls is combined with one that does not', () => {
+    b.shouldBeCalledWith(1).andOtherCallsShouldBeIgnored()
+      .and(a.shouldBeCalled())
+      .when(() => {
+        b(2);
+        b(1);
+        a();
+      });
+
+    b.shouldBeCalledWith(1)
+      .and(a.shouldBeCalled().andOtherCallsShouldBeIgnored())
+      .when(() => {
+        b(2);
+        b(1);
+        a();
+      });
+
+    // Out-of-order call: ignored only if the ignore flag survives.
+    b.shouldBeCalled().andOtherCallsShouldBeIgnored()
+      .then(a.shouldBeCalled())
+      .when(() => {
+        a();
+        b();
+        a();
+      });
+
+    b.shouldBeCalled()
+      .then(a.shouldBeCalled().andOtherCallsShouldBeIgnored())
+      .when(() => {
+        a();
+        b();
+        a();
+      });
+  });
+
   void it('should allow mocked calls to be ignored', () => {
     let x;
 

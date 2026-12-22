@@ -88,7 +88,7 @@ class Tree {
     this._chainNodes(lastNode.parent, andNode);
     this._chainNodes(andNode, node.child);
 
-    this._ignoreOtherCalls = tree._ignoreOtherCalls;
+    this._ignoreOtherCalls ||= tree._ignoreOtherCalls;
   }
 
   /**
@@ -100,7 +100,7 @@ class Tree {
 
     this._chainNodes(this._lastNode, node);
 
-    this._ignoreOtherCalls = tree._ignoreOtherCalls;
+    this._ignoreOtherCalls ||= tree._ignoreOtherCalls;
   }
 
   /**
