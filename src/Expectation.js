@@ -145,9 +145,12 @@ class Expectation {
     for(var i = 0; i < count - 1; i++) {
       let expectation = new Expectation(this._expectedCall.mock, this._expectedCall.required);
 
-      expectation._expectedCall.expectedArgs = this._expectedCall.expectedArgs;
+      expectation._expectedCall.expectedArgs = this._expectedCall.expectedArgs.slice();
       expectation._expectedCall.checkArgs = this._expectedCall.checkArgs;
       expectation._expectedCall.returnValue = this._expectedCall.returnValue;
+      expectation._expectedCall.throwValue = this._expectedCall.throwValue;
+      expectation._expectedCall.callbackIndex = this._expectedCall.callbackIndex;
+      expectation._expectedCall.callbackArgs = this._expectedCall.callbackArgs.slice();
 
       this.and(expectation);
     }

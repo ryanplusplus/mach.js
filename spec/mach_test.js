@@ -215,6 +215,34 @@ void describe('mach.js', () => {
     });
   });
 
+  void it('should throw on every call when multipleTimes is used with andWillThrow', () => {
+    const error = new Error('boom');
+
+    a.shouldBeCalledWith(2).andWillThrow(error).multipleTimes(2).when(() => {
+      assert.throws(() => a(2), error);
+      assert.throws(() => a(2), error);
+    });
+  });
+
+  void it('should invoke the callback on every call when multipleTimes is used with andWillCallback', async () => {
+    let calls = 0;
+
+    await a.shouldBeCalledWith(mach.callback).andWillCallback(42).multipleTimes(2)
+      .when(() => new Promise((resolve) => {
+        const callback = (value) => {
+          assert.strictEqual(value, 42);
+          calls++;
+          if(calls === 2) {
+            resolve(1);
+          }
+        };
+        a(callback);
+        a(callback);
+      }));
+
+    assert.strictEqual(calls, 2);
+  });
+
   void it('should fail if a function is not called enough times', () => {
     assert.throws(() => {
       a.shouldBeCalledWith(2).multipleTimes(3).when(() => {
