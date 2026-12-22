@@ -420,6 +420,36 @@ void describe('mach.js', () => {
     });
   });
 
+  void it('should report wrong arguments for an optional call instead of consuming it', () => {
+    assert.throws(() => {
+      a.mayBeCalledWith(4).when(() => {
+        a(5);
+      });
+    }, /Unexpected arguments \(5\) provided to function a/);
+  });
+
+  void it('should skip an optional call when a later call matches the same mock', () => {
+    a.mayBeCalledWith(1).andThen(a.shouldBeCalledWith(2)).when(() => {
+      a(2);
+    });
+  });
+
+  void it('should not consume an optional call when an unrelated mock is called', () => {
+    b.mayBeCalled().andThen(a.shouldBeCalled()).when(() => {
+      assert.throws(() => c(), /Unexpected function call c\(\)/);
+      b();
+      a();
+    });
+  });
+
+  void it('should report wrong arguments for an optional call in an AND group', () => {
+    assert.throws(() => {
+      a.mayBeCalledWith(1).and(b.mayBeCalledWith(2)).when(() => {
+        a(99);
+      });
+    }, /Unexpected arguments \(99\) provided to function a/);
+  });
+
   void it('should fail if mayBeCalled is used after a call has already been specified', () => {
     assert.throws(() => {
       // @ts-expect-error: Expectation intentionally has no mayBeCalled()

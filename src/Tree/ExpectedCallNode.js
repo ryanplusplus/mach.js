@@ -28,6 +28,10 @@ class ExpectedCallNode extends Node {
    * @return {boolean} True if the mock partially matches; otherwise false.
    */
   partialMatch(mock) {
+    if(this.expectedCall.completed) {
+      return false;
+    }
+
     return this.expectedCall.matchesFunction(mock);
   }
 }

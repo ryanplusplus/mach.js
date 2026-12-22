@@ -213,6 +213,11 @@ class Tree {
     });
   }
 
+  _hasLaterMatch(mock, args) {
+    return this._callsAfter(this._executingNode)
+      .some((expectedCall) => expectedCall.matches(mock, args));
+  }
+
   _checkRemainingExpectations(mock, args) {
     if(!this._ignoreOtherCalls) {
       if(this._executingNode.partialMatch(mock)) {
@@ -248,7 +253,7 @@ class Tree {
         return expectedCall.execute(args);
       }
 
-      if(!expectedCall.required) {
+      if(!expectedCall.required && this._hasLaterMatch(mock, args)) {
         this._executingNode = this._executingNode.child;
 
         return this._executeNode(mock, args);
@@ -266,7 +271,7 @@ class Tree {
         return matchedExpectedCall.execute(args);
       }
 
-      if(this._executingNode.onlyOptionalRemain()) {
+      if(this._executingNode.onlyOptionalRemain() && this._hasLaterMatch(mock, args)) {
         this._executingNode = this._executingNode.child;
 
         return this._executeNode(mock, args);
