@@ -261,9 +261,10 @@ class Tree {
     this._executingNode = this._root.child;
 
     let sync = true;
+    let t;
 
     try {
-      let t = thunk();
+      t = thunk();
 
       if(t instanceof Promise) {
         sync = false;
@@ -287,6 +288,7 @@ class Tree {
     }
 
     this._checkCalls();
+    return t;
   }
 
   /**

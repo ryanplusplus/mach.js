@@ -725,6 +725,13 @@ void describe('mach.js', () => {
       .when(() => Promise.resolve(a()));
   });
 
+  void it('should return values from synchronous thunks', () => {
+    const value = a.shouldBeCalled().andWillReturn(1)
+      .when(() => a());
+
+    assert.strictEqual(value, 1);
+  });
+
   void it('should return values from promises', async () => {
     await a.shouldBeCalled().andWillReturn(1)
       .when(() => Promise.resolve(a()))
