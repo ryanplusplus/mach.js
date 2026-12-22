@@ -422,12 +422,14 @@ void describe('mach.js', () => {
 
   void it('should fail if mayBeCalled is used after a call has already been specified', () => {
     assert.throws(() => {
+      // @ts-expect-error: Expectation intentionally has no mayBeCalled()
       a.shouldBeCalled().mayBeCalled();
     }, /.*/);
   });
 
   void it('should fail if mayBeCalledWith is used after a call has already been specified', () => {
     assert.throws(() => {
+      // @ts-expect-error: Expectation intentionally has no mayBeCalledWith()
       a.shouldBeCalled().mayBeCalledWith(4);
     }, /.*/);
   });
