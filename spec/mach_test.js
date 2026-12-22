@@ -763,6 +763,58 @@ void describe('mach.js', () => {
       }, /Unexpected arguments \(0\) provided to function a/);
     });
 
+    void it('should reject with an error thrown by a callback', async () => {
+      await assert.rejects(async () => {
+        await a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => {
+            a(() => {
+              throw new Error('callback boom');
+            });
+          });
+      }, /callback boom/);
+    });
+
+    void it('should not invoke a callback if a synchronous thunk throws before it fires', () => {
+      let called = false;
+
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => {
+            a(() => {
+              called = true;
+            });
+            throw new Error('thunk boom');
+          });
+      }, /thunk boom/);
+
+      assert.strictEqual(called, false);
+    });
+
+    void it('should not invoke a callback if an async thunk rejects before it fires', async () => {
+      let called = false;
+
+      await assert.rejects(async () => {
+        await a.shouldBeCalledWith(mach.callback).andWillCallback()
+          .when(() => new Promise((resolve, reject) => {
+            a(() => {
+              called = true;
+            });
+            reject(new Error('thunk boom'));
+          }));
+      }, /thunk boom/);
+
+      assert.strictEqual(called, false);
+    });
+
+    void it('should throw synchronously if the callback argument is not a function when arguments are not checked', () => {
+      assert.throws(() => {
+        a.shouldBeCalledWith(mach.callback).andWillCallback().withAnyArguments()
+          .when(() => {
+            a(0);
+          });
+      }, /expected callback at index 0/);
+    });
+
     void it('should throw a mach error if callback passed in incorrectly at runtime', () => {
       assert.throws(() => {
         a.shouldBeCalledWith(mach.callback).andWillCallback()

@@ -167,6 +167,52 @@ class Tree {
     }
   }
 
+  _hasPendingCallbacks() {
+    return this._calls.some((call) => call.hasPendingCallback());
+  }
+
+  _cancelPendingCallbacks() {
+    for(let call of this._calls) {
+      call.cancelPendingCallback();
+    }
+  }
+
+  _checkCallbackErrors() {
+    for(let call of this._calls) {
+      if(call.callbackError !== undefined) {
+        throw call.callbackError;
+      }
+    }
+  }
+
+  /**
+   * Completes execution once all pending callbacks have fired, returning
+   * a promise that resolves with `value`. Callbacks scheduled during a
+   * callback are awaited as well, hence the rescheduling loop.
+   */
+  _completeAfterPendingCallbacks(value) {
+    return new Promise((resolve, reject) => {
+      const finish = () => {
+        if(this._hasPendingCallbacks()) {
+          setImmediate(finish);
+          return;
+        }
+
+        try {
+          this._resetMocks();
+          this._checkCallbackErrors();
+          this._checkCalls();
+          resolve(value);
+        }
+        catch(error) {
+          reject(error);
+        }
+      };
+
+      setImmediate(finish);
+    });
+  }
+
   _checkRemainingExpectations(mock, args) {
     if(!this._ignoreOtherCalls) {
       if(this._executingNode.partialMatch(mock)) {
@@ -260,33 +306,42 @@ class Tree {
     this._setMockExecutionHandler();
     this._executingNode = this._root.child;
 
-    let sync = true;
     let t;
 
     try {
       t = thunk();
-
-      if(t instanceof Promise) {
-        sync = false;
-
-        return t
-          .then((value) => {
-            this._resetMocks();
-            this._checkCalls();
-            return value;
-          })
-          .catch((error) => {
-            this._resetMocks();
-            throw error;
-          });
-      }
     }
-    finally {
-      if(sync) {
-        this._resetMocks();
-      }
+    catch(error) {
+      this._cancelPendingCallbacks();
+      this._resetMocks();
+      throw error;
     }
 
+    if(t instanceof Promise) {
+      return t
+        .then((value) => {
+          if(this._hasPendingCallbacks()) {
+            return this._completeAfterPendingCallbacks(value);
+          }
+
+          this._resetMocks();
+          this._checkCallbackErrors();
+          this._checkCalls();
+          return value;
+        })
+        .catch((error) => {
+          this._cancelPendingCallbacks();
+          this._resetMocks();
+          throw error;
+        });
+    }
+
+    if(this._hasPendingCallbacks()) {
+      return this._completeAfterPendingCallbacks(t);
+    }
+
+    this._resetMocks();
+    this._checkCallbackErrors();
     this._checkCalls();
     return t;
   }

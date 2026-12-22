@@ -84,6 +84,45 @@ class ExpectedCall {
      * @type {object[]}
      */
     this.callbackArgs = [];
+
+    /**
+     * Handle for a callback scheduled but not yet invoked, if any.
+     * @type {NodeJS.Immediate|undefined}
+     */
+    this._callbackTimer = undefined;
+
+    /**
+     * Error thrown by the scheduled callback, captured instead of
+     * surfacing as an uncaught exception on a later tick.
+     * @type {Error|undefined}
+     */
+    this._callbackError = undefined;
+  }
+
+  /**
+   * Whether a callback has been scheduled but not yet invoked.
+   * @returns {boolean}
+   */
+  hasPendingCallback() {
+    return this._callbackTimer !== undefined;
+  }
+
+  /**
+   * Error thrown by the most recently invoked callback, if any.
+   * @returns {Error|undefined}
+   */
+  get callbackError() {
+    return this._callbackError;
+  }
+
+  /**
+   * Cancels a scheduled callback that has not yet been invoked.
+   */
+  cancelPendingCallback() {
+    if(this._callbackTimer !== undefined) {
+      clearImmediate(this._callbackTimer);
+      this._callbackTimer = undefined;
+    }
   }
 
   /**
@@ -99,8 +138,25 @@ class ExpectedCall {
     }
 
     if(this.callbackIndex !== -1) {
-      process.nextTick(() => {
-        args[this.callbackIndex].apply(null, this.callbackArgs);
+      const callback = args && args[this.callbackIndex];
+
+      if(typeof callback !== 'function') {
+        throw new Error(
+          `expected callback at index ${this.callbackIndex} but received ${callback === undefined ? 'undefined' : typeof callback}`
+        );
+      }
+
+      const callbackArgs = this.callbackArgs.slice();
+      this._callbackError = undefined;
+      this._callbackTimer = setImmediate(() => {
+        this._callbackTimer = undefined;
+
+        try {
+          callback.apply(null, callbackArgs);
+        }
+        catch(error) {
+          this._callbackError = error;
+        }
       });
     }
 
