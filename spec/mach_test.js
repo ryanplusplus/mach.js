@@ -496,6 +496,15 @@ void describe('mach.js', () => {
     }, /Unexpected function call b\(\)\nCompleted calls:\n\tb\(\)\nIncomplete calls:\n\tc\(\)/);
   });
 
+  void it('should indicate expectation status in unexpected call failures after a mock is created', () => {
+    assert.throws(() => {
+      a.shouldBeCalled().when(() => {
+        mach.mockFunction('d');
+        b();
+      });
+    }, /Unexpected function call b\(\)\nIncomplete calls:\n\ta\(\)/);
+  });
+
   void it('should indicate expectation status in unexpected arguments failures', () => {
     assert.throws(() => {
       b.shouldBeCalled().andThen(c.shouldBeCalled()).when(() => {
@@ -725,6 +734,28 @@ void describe('mach.js', () => {
     }));
 
     assert.strictEqual(x, 4);
+  });
+
+  void it('should keep ignoring mocked calls after a mock is created', () => {
+    mach.ignoreMockedCallsWhen(() => {
+      let d = mach.mockFunction('d');
+      a();
+      d();
+    });
+
+    mach.ignoreMockedCallsWhen(() => {
+      let mockedObject = mach.mockObject({
+        f: () => {}
+      });
+      a();
+      mockedObject.f();
+    });
+
+    b.shouldBeCalled().andOtherCallsShouldBeIgnored().when(() => {
+      mach.mockFunction('d');
+      a();
+      b();
+    });
   });
 
   void it('should fail when a function is called unexpectedly after calls are ignored', () => {

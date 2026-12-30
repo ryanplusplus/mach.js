@@ -77,7 +77,8 @@ class Mock {
       return mock._class.mayBeCalledWithAnyArguments();
     };
 
-    this.reset();
+    // don't use reset() here, it also clears the globals of a running when
+    this.handler = this._defaultHandler;
 
     // this class is exposed to the user via a function version of itself
     // internal code sees the class version
